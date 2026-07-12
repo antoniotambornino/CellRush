@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#00ff88">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CellRush3D">
+<title>CELL RUSH — Snake3D Therapeutic Protocol</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Courier New',monospace;color:#eee;touch-action:none;display:flex;flex-direction:column}
+
+/* ── Header / Footer ── */
+#game-header,#game-footer{
+  flex:0 0 auto;background:#010810;display:flex;align-items:center;
+  justify-content:space-between;padding:0 14px;height:22px;z-index:100;
+  font-size:.46rem;letter-spacing:2px;color:#224;white-space:nowrap;
+}
+#game-header{border-bottom:1px solid #001a2a;}
+#game-footer{border-top:1px solid #001a2a;}
+#game-header span.hl,#game-footer span.hl{color:#00ff8899;}
+
+/* ── Shell ── */
+#shell{display:flex;flex:1;min-height:0;position:relative}
+#main-panel{flex:1;position:relative;overflow:hidden}
+#main-canvas{display:block;width:100%;height:100%;touch-action:none}
+#side-panel{
+  flex:0 0 210px;display:flex;flex-direction:column;background:#020509;
+  border-left:1px solid #00ff8811;overflow:hidden;
+}
+
+/* ── Side panel sections ── */
+.sp-head{
+  padding:5px 8px;font-size:.5rem;letter-spacing:3px;
+  border-bottom:1px solid #00ff8811;color:#00ff8855;
+  display:flex;justify-content:space-between;align-items:center;
+}
+#ply-log-wrap{flex:0 0 46%;border-bottom:1px solid #00ff8811;overflow:hidden;display:flex;flex-direction:column}
+#ply-log-body{flex:1;overflow:hidden;padding:4px 6px;font-size:.44rem;color:#336;line-height:1.9}
+#ply-log-body .match{color:#00ff88}
+#ply-log-body .tok{color:#00aaff}
+#token-buf-wrap{padding:5px 8px;border-bottom:1px solid #00ff8811;font-size:.44rem;color:#224;line-height:2.2}
+#token-buf{color:#00aaff;letter-spacing:3px;font-size:.56rem}
+#grammar-wrap{flex:1;overflow:hidden;padding:4px 6px;font-size:.4rem;color:#225;line-height:1.9;overflow-y:auto}
+.rule-line{display:flex;gap:4px;align-items:baseline}
+.rule-pat{color:#002244}
+.rule-name{color:#00ff8844}
+.rule-on{color:#00ff88!important}
+
+/* ── Stats HUD ── */
+#stats-panel{padding:5px 8px;font-size:.46rem;color:#224;line-height:2.1;border-top:1px solid #00ff8811}
+
+/* ── Main HUD overlays ── */
+#hud{position:absolute;inset:0;pointer-events:none;z-index:10}
+#hud-score{position:absolute;top:8px;left:12px;font-size:1.1rem;color:#00ff88;text-shadow:0 0 14px #00ff8888;letter-spacing:3px}
+#hud-score-label{font-size:.46rem;letter-spacing:3px;color:#224;margin-bottom:2px}
+#hud-lives{position:absolute;top:8px;right:8px;font-size:.9rem;color:#00ff88;letter-spacing:2px}
+#hud-level{position:absolute;top:42px;left:12px;font-size:.52rem;color:#00aaff;letter-spacing:2px}
+#hud-alert{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-size:1rem;color:#fff;letter-spacing:4px;opacity:0;transition:opacity .3s;text-align:center;text-shadow:0 0 20px #00ff88;white-space:nowrap;font-family:'Courier New',monospace}
+#hud-ability{position:absolute;bottom:140px;left:50%;transform:translateX(-50%);font-size:.68rem;color:#00ff88;letter-spacing:3px;opacity:0;transition:opacity .3s;text-shadow:0 0 12px #00ff88;white-space:nowrap}
+#speed-bar{position:absolute;top:0;left:0;right:0;height:3px;background:#0a0a0a}
+#speed-fill{height:100%;background:linear-gradient(90deg,#00ff88,#00aaff);width:0%;transition:width .4s}
+#ply-flash{position:absolute;bottom:155px;left:50%;transform:translateX(-50%);font-size:.6rem;color:#00aaff;letter-spacing:2px;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
+
+/* ── Mobile overlays ── */
+@media(max-width:700px){
+  #side-panel{display:none}
+  #mob-ply{display:flex!important}
+  #touch-controls{display:flex!important}
+}
+#mob-ply{
+  display:none;position:absolute;top:30px;right:8px;width:120px;
+  flex-direction:column;background:#020509dd;border:1px solid #00ff8822;
+  z-index:15;border-radius:4px;pointer-events:none;font-size:.4rem;
+}
+#mob-ply-head{color:#00ff8866;padding:2px 4px;border-bottom:1px solid #001a2a;letter-spacing:2px}
+#mob-ply-body{padding:3px 5px;color:#224;line-height:1.8;max-height:100px;overflow:hidden}
+#mob-ply-body .match{color:#00ff88}
+
+/* ── Touch controls ── */
+#touch-controls{
+  display:none;position:absolute;bottom:0;left:0;right:0;height:130px;
+  z-index:20;pointer-events:none;align-items:flex-end;padding:8px 12px;gap:8px;
+}
+#joystick-zone{width:120px;height:120px;position:relative;pointer-events:auto;flex-shrink:0}
+#joystick-bg{position:absolute;inset:0;border-radius:50%;background:#ffffff06;border:2px solid #00ff8822}
+#joystick-nub{position:absolute;width:44px;height:44px;border-radius:50%;background:#00ff8844;border:2px solid #00ff88;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+#touch-btns{display:flex;flex-direction:column;gap:6px;margin-left:auto;pointer-events:auto}
+.t-row{display:flex;gap:6px}
+.t-btn{width:60px;height:46px;border-radius:8px;border:1.5px solid #00ff8844;background:#00ff8808;color:#00ff88;font-family:'Courier New',monospace;font-size:.5rem;letter-spacing:1px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;text-align:center;line-height:1.3}
+.t-btn:active,.t-btn.pressed{background:#00ff8822;border-color:#00ff88}
+
+/* ── Intro ── */
+#intro{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:200;padding:20px;text-align:center;overflow-y:auto;transition:opacity .8s}
+#intro.fade{opacity:0;pointer-events:none}
+.i-logo{font-size:clamp(1.4rem,5vw,2.2rem);letter-spacing:6px;color:#00ff88;text-shadow:0 0 30px #00ff8866;margin-bottom:4px}
+.i-sub{font-size:clamp(.52rem,.8vw,.65rem);letter-spacing:4px;color:#336;margin-bottom:6px}
+.i-ply-note{font-size:.55rem;color:#225;letter-spacing:1px;margin-bottom:12px;max-width:520px;line-height:1.8;border:1px solid #00ff8811;padding:8px 14px;border-radius:4px}
+.i-cancer-select{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:16px}
+.cancer-card{width:128px;padding:10px 8px;border:1.5px solid #224;background:#030508;cursor:pointer;border-radius:4px;transition:border-color .2s;text-align:center}
+.cancer-card:hover,.cancer-card.selected{border-color:#00ff88;background:#051408}
+.cancer-card .cc-name{font-size:.65rem;letter-spacing:2px;color:#00ff88;margin-bottom:4px}
+.cancer-card .cc-target{font-size:.5rem;color:#336;letter-spacing:1px;margin-bottom:4px}
+.cancer-card .cc-diff{font-size:.48rem;color:#558}
+.i-diff{display:flex;gap:10px;justify-content:center;margin-bottom:14px}
+.diff-btn{padding:6px 16px;border:1.5px solid #224;background:#030508;color:#336;font-family:'Courier New',monospace;font-size:.55rem;cursor:pointer;border-radius:4px;letter-spacing:2px}
+.diff-btn.selected,.diff-btn:hover{border-color:#00ff88;color:#00ff88}
+.i-btn{background:#030508;border:1.5px solid #00ff88;color:#88ffcc;padding:10px 28px;font-size:.8rem;cursor:pointer;letter-spacing:3px;font-family:'Courier New',monospace;border-radius:4px}
+.i-btn:hover{background:#051408;box-shadow:0 0 18px #00ff8844}
+.i-controls{margin-top:12px;font-size:.56rem;color:#224;letter-spacing:1px;line-height:2.2}
+
+/* ── End ── */
+#endscreen{position:fixed;inset:0;background:#000000ee;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:200;padding:20px;text-align:center}
+#endscreen.show{display:flex}
+.end-title{font-size:clamp(1.2rem,4vw,2rem);letter-spacing:6px;margin-bottom:12px}
+.end-body{font-size:.72rem;color:#668;letter-spacing:2px;margin-bottom:24px;line-height:2}
+.end-btn{background:#030508;border:1.5px solid #00ff88;color:#88ffcc;padding:9px 28px;font-size:.75rem;cursor:pointer;letter-spacing:3px;font-family:'Courier New',monospace;border-radius:4px}
+</style>
+</head>
+<body>
+
+<div id="game-header">
+  <span>CELL RUSH — SNAKE3D THERAPEUTIC PROTOCOL &nbsp;·&nbsp; PLY COMMAND ENGINE v2.0</span>
+  <span class="hl">Antonio Modest Tambornino &nbsp;·&nbsp; 6/20/2026</span>
+</div>
+
+<div id="intro">
+  <div class="i-logo">CELL RUSH</div>
+  <div class="i-sub">SNAKE3D THERAPEUTIC PROTOCOL — PLY COMMAND ENGINE</div>
+  <div class="i-ply-note">
+    This system implements <strong style="color:#00ff88">Python PLY</strong> (Lex-Yacc) concepts in JavaScript:
+    your directional inputs are <em>tokenized</em> by the lexer, then a shift-reduce
+    <em>parser</em> matches them against grammar productions — triggering real therapeutic
+    abilities when sequences are recognised. Chain moves deliberately to invoke rules.
+  </div>
+  <div style="font-size:.52rem;color:#00ff8866;letter-spacing:2px;margin-bottom:10px">SELECT CANCER TYPE</div>
+  <div class="i-cancer-select" id="cancer-select">
+    <div class="cancer-card selected" data-cancer="breast"  onclick="selCancer(this)"><div class="cc-name">BREAST</div><div class="cc-target">HER2+ antigen</div><div class="cc-diff">★★☆ Moderate</div></div>
+    <div class="cancer-card"          data-cancer="leukemia" onclick="selCancer(this)"><div class="cc-name">LEUKEMIA</div><div class="cc-target">CD19+ antigen</div><div class="cc-diff">★★★ Aggressive</div></div>
+    <div class="cancer-card"          data-cancer="lung"     onclick="selCancer(this)"><div class="cc-name">LUNG</div><div class="cc-target">EGFR mutant</div><div class="cc-diff">★★★ Aggressive</div></div>
+    <div class="cancer-card"          data-cancer="melanoma" onclick="selCancer(this)"><div class="cc-name">MELANOMA</div><div class="cc-target">PD-L1 target</div><div class="cc-diff">★☆☆ Responsive</div></div>
+  </div>
+  <div style="font-size:.52rem;color:#00ff8866;letter-spacing:2px;margin-bottom:8px">DIFFICULTY</div>
+  <div class="i-diff">
+    <div class="diff-btn selected" data-diff="normal" onclick="selDiff(this)">NORMAL</div>
+    <div class="diff-btn"          data-diff="hard"   onclick="selDiff(this)">HARD</div>
+    <div class="diff-btn"          data-diff="lethal" onclick="selDiff(this)">LETHAL</div>
+  </div>
+  <button class="i-btn" onclick="startGame()">INITIATE PROTOCOL</button>
+  <div class="i-controls">
+    WASD / ARROWS — steer therapeutic chain &nbsp;·&nbsp; eat cancer cells (red) to grow<br>
+    avoid immune response cells (white) · chain move sequences → PLY grammar match → ability<br>
+    <span style="color:#00ff8888">Grammar rules shown in side panel — try: NNN NESW EESN WWSN</span>
+  </div>
+</div>
+
+<div id="endscreen">
+  <div class="end-title" id="end-title"></div>
+  <div class="end-body" id="end-body"></div>
+  <button class="end-btn" onclick="location.reload()">RESTART PROTOCOL</button>
+</div>
+
+<div id="shell">
+  <div id="main-panel">
+    <canvas id="main-canvas"></canvas>
+    <div id="hud">
+      <div id="speed-bar"><div id="speed-fill"></div></div>
+      <div id="hud-score"><div id="hud-score-label">EFFICACY</div><span id="score-val">0</span></div>
+      <div id="hud-lives">◆ <span id="lives-val">3</span></div>
+      <div id="hud-level">LVL <span id="level-val">1</span> · <span id="cancer-val">0</span> CELLS CLEARED</div>
+      <div id="hud-alert"></div>
+      <div id="hud-ability"></div>
+      <div id="ply-flash"></div>
+    </div>
+
+    <!-- Mobile PLY log overlay -->
+    <div id="mob-ply">
+      <div id="mob-ply-head">PLY PARSER</div>
+      <div id="mob-ply-body"></div>
+    </div>
+
+    <!-- Touch controls -->
+    <div id="touch-controls">
+      <div id="joystick-zone">
+        <div id="joystick-bg"></div>
+        <div id="joystick-nub"></div>
+      </div>
+      <div id="touch-btns">
+        <div class="t-row">
+          <div class="t-btn" id="tbtn-parse">PARSE<br>⬡</div>
+          <div class="t-btn" id="tbtn-boost">BURST<br>↯</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="side-panel">
+    <!-- PLY Parse log -->
+    <div id="ply-log-wrap">
+      <div class="sp-head">PLY PARSE LOG<span id="sp-matches" style="color:#00ff8866">0 MATCHES</span></div>
+      <div id="ply-log-body"></div>
+    </div>
+    <!-- Token buffer -->
+    <div id="token-buf-wrap">
+      <div style="font-size:.42rem;letter-spacing:2px;margin-bottom:3px;color:#224">TOKEN BUFFER (lexer output)</div>
+      <div id="token-buf">—</div>
+      <div style="font-size:.4rem;color:#113;margin-top:3px" id="buf-hint"></div>
+    </div>
+    <!-- Grammar rules reference -->
+    <div id="grammar-wrap">
+      <div class="sp-head" style="margin:-4px -6px 4px -6px;padding:4px 6px">GRAMMAR PRODUCTIONS</div>
+      <div id="rule-list"></div>
+    </div>
+    <!-- Stats -->
+    <div id="stats-panel">
+      TARGET: <span id="sp-target" style="color:#00ff88">—</span><br>
+      CHAIN LEN: <span id="sp-len" style="color:#00ff88">0</span><br>
+      STEP SPD: <span id="sp-spd" style="color:#00ff88">—</span>ms<br>
+      ACTIVE ABILITY: <span id="sp-ability" style="color:#00ff8866">NONE</span>
+    </div>
+  </div>
+</div>
+
+<div id="game-footer">
+  <span class="hl">Antonio Modest Tambornino &nbsp;·&nbsp; 6/20/2026</span>
+  <span>© CELL RUSH SNAKE3D — PLY THERAPEUTIC COMMAND ENGINE — RESEARCH SIMULATION</span>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CELL RUSH — Snake3D + Python PLY Command Engine
+//
+//  Python PLY (Lex-Yacc) concepts implemented in JavaScript:
+//
+//  1. LEXER  — directional inputs → typed tokens (like t_TOKEN funcs)
+//  2. TOKEN BUFFER — shift register of last N tokens (PLY's p stack)
+//  3. GRAMMAR PRODUCTIONS — patterns → semantic actions (p_rule funcs)
+//  4. SHIFT-REDUCE PARSER — match buffer tail against productions
+//  5. SEMANTIC ACTIONS — execute therapeutic abilities on match
+//
+//  Snake3D — isometric 3D renderer, grid-based movement,
+//  antigen targets (cancer cells) grow the agent chain,
+//  immune response cells are moving obstacles.
+// ═══════════════════════════════════════════════════════════════
+
+// ── PWA ──────────────────────────────────────────────────────
+(function(){
+  try{
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192"><rect width="192" height="192" fill="#010810"/><text x="96" y="80" text-anchor="middle" font-family="monospace" font-size="22" fill="#00ff88">CELL</text><text x="96" y="108" text-anchor="middle" font-family="monospace" font-size="22" fill="#00ff88">RUSH</text><text x="96" y="134" text-anchor="middle" font-family="monospace" font-size="12" fill="#336">SNAKE3D</text></svg>';
+    var icon='data:image/svg+xml,'+encodeURIComponent(svg);
+    var m={name:'Cell Rush 3D',short_name:'CellRush',display:'standalone',background_color:'#000',theme_color:'#00ff88',start_url:'./',icons:[{src:icon,sizes:'192x192',type:'image/svg+xml',purpose:'any maskable'}]};
+    var b=new Blob([JSON.stringify(m)],{type:'application/manifest+json'});
+    var l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(b);document.head.appendChild(l);
+    var a=document.createElement('link');a.rel='apple-touch-icon';a.href=icon;document.head.appendChild(a);
+  }catch(e){}
+  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  var isSA=window.matchMedia('(display-mode:standalone)').matches||navigator.standalone;
+  if(isIOS&&!isSA){var h=document.querySelector('.i-controls');if(h)h.innerHTML+='<br><span style="color:#00ff8866">📲 Tap Share → Add to Home Screen</span>';}
+  var dp=null;
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;window._dp=dp;});
+})();
+
+// ── Cancer types ──────────────────────────────────────────────
+var CANCER={
+  breast:  {name:'HER2+',   color:'#ff2266',col2:'#cc0044',imm:2,spd:1.0,seedN:10},
+  leukemia:{name:'CD19+',   color:'#ff4400',col2:'#cc2200',imm:3,spd:1.2,seedN:14},
+  lung:    {name:'EGFR',    color:'#ff6600',col2:'#cc4400',imm:3,spd:1.3,seedN:12},
+  melanoma:{name:'PD-L1',   color:'#aa0055',col2:'#880033',imm:2,spd:0.9,seedN:8},
+};
+var DIFF={normal:{baseMs:220,imm:2,lives:3},hard:{baseMs:175,imm:3,lives:3},lethal:{baseMs:130,imm:4,lives:1}};
+
+var activeCancer='breast', activeDiff='normal';
+function selCancer(c){document.querySelectorAll('.cancer-card').forEach(function(x){x.classList.remove('selected');});c.classList.add('selected');activeCancer=c.dataset.cancer;}
+function selDiff(d){document.querySelectorAll('.diff-btn').forEach(function(x){x.classList.remove('selected');});d.classList.add('selected');activeDiff=d.dataset.diff;}
+
+// ── PLY Engine ────────────────────────────────────────────────
+// Implements Python PLY concepts (lex + yacc) in JavaScript.
+// In PLY you define tokens and grammar productions as decorated
+// functions. Here they are data structures with the same semantics.
+var PLY = (function(){
+  // ── Lexer (like PLY's t_TOKEN functions) ─────────────────
+  // Maps raw input symbols to typed tokens.
+  // PLY: def t_NORTH(t): r'N'; return t
+  var T_RULES = {N:'T_N', S:'T_S', E:'T_E', W:'T_W'};
+
+  // ── Token types (like PLY's tokens = [...]) ───────────────
+  var TOKENS = ['T_N','T_S','T_E','T_W'];
+
+  // ── Grammar productions (like PLY's p_functions) ──────────
+  // Each entry = one production rule with a semantic action.
+  // PLY: def p_burst(p): '''expr : T_N T_N T_N'''; execute(p)
+  var GRAMMAR = [
+    {name:'p_burst_north',   pat:['T_N','T_N','T_N'],         action:'SPEED_BURST',   label:'NNN → BURST NORTH',   cd:0},
+    {name:'p_burst_south',   pat:['T_S','T_S','T_S'],         action:'SPEED_BURST',   label:'SSS → BURST SOUTH',   cd:0},
+    {name:'p_burst_east',    pat:['T_E','T_E','T_E'],         action:'SPEED_BURST',   label:'EEE → BURST EAST',    cd:0},
+    {name:'p_burst_west',    pat:['T_W','T_W','T_W'],         action:'SPEED_BURST',   label:'WWW → BURST WEST',    cd:0},
+    {name:'p_area_sweep',    pat:['T_N','T_E','T_S','T_W'],   action:'AREA_KILL',     label:'NESW → AREA KILL',    cd:0},
+    {name:'p_area_sweep2',   pat:['T_S','T_E','T_N','T_W'],   action:'AREA_KILL',     label:'SENW → AREA KILL',    cd:0},
+    {name:'p_nanobot_scan',  pat:['T_E','T_E','T_S','T_N'],   action:'NANOBOT_SCAN',  label:'EESN → SCAN',         cd:0},
+    {name:'p_cart_expand',   pat:['T_N','T_N','T_E','T_E'],   action:'CAR_T_EXPAND',  label:'NNEE → CART EXPAND',  cd:0},
+    {name:'p_cart_expand2',  pat:['T_S','T_S','T_W','T_W'],   action:'CAR_T_EXPAND',  label:'SSWW → CART EXPAND',  cd:0},
+    {name:'p_immune_evade',  pat:['T_W','T_W','T_S','T_N'],   action:'IMMUNE_EVADE',  label:'WWSN → EVADE',        cd:0},
+    {name:'p_immune_evade2', pat:['T_E','T_N','T_W','T_S'],   action:'IMMUNE_EVADE',  label:'ENWS → EVADE',        cd:0},
+    {name:'p_virus_burst',   pat:['T_N','T_W','T_S','T_E'],   action:'VIRUS_BURST',   label:'NWSE → VIRAL BURST',  cd:0},
+    {name:'p_stealth',       pat:['T_N','T_E','T_S','T_E'],   action:'STEALTH',       label:'NESE → STEALTH',      cd:0},
+    {name:'p_mega_kill',     pat:['T_N','T_E','T_S','T_W','T_N','T_E'], action:'MEGA_KILL', label:'NESWNE → MEGA KILL', cd:0},
+  ];
+
+  // Internal state
+  var buf=[], MAX_BUF=8, log=[], matchCount=0;
+
+  // ── Public API ─────────────────────────────────────────────
+  return {
+    tokens:TOKENS,
+    grammar:GRAMMAR,
+    buf:buf,
+    log:log,
+    matchCount:0,
+
+    // lex(sym) — feed one input symbol through the lexer
+    // Returns the token type (like PLY's lexer.token())
+    lex: function(sym){
+      var tok=T_RULES[sym];
+      if(!tok) return null;
+      buf.push(tok);
+      if(buf.length>MAX_BUF) buf.shift();
+      return tok;
+    },
+
+    // parse() — shift-reduce: try to match grammar productions
+    // Returns the semantic action string if matched, else null
+    // Analogous to PLY's yacc.parse() running the LALR automaton
+    parse: function(){
+      for(var i=0;i<GRAMMAR.length;i++){
+        var rule=GRAMMAR[i], pat=rule.pat;
+        if(buf.length<pat.length) continue;
+        var tail=buf.slice(buf.length-pat.length);
+        if(rule.cd>0) continue;
+        var match=true;
+        for(var j=0;j<pat.length;j++){if(tail[j]!==pat[j]){match=false;break;}}
+        if(match){
+          rule.cd=10;       // cooldown steps before rule can fire again
+          buf.length=0;     // reduce: clear buffer on successful parse
+          this.matchCount++;
+          log.unshift({rule:rule.name,label:rule.label,action:rule.action,t:Date.now()});
+          if(log.length>12) log.pop();
+          return rule.action;
+        }
+      }
+      return null;
+    },
+
+    // tick() — decrement rule cooldowns each step
+    tick: function(){GRAMMAR.forEach(function(r){if(r.cd>0)r.cd--;});},
+
+    reset: function(){buf.length=0;log.length=0;this.matchCount=0;GRAMMAR.forEach(function(r){r.cd=0;});}
+  };
+})();
+
+// ── Grid ──────────────────────────────────────────────────────
+var GW=24, GH=18;
+var CELL={EMPTY:0, CANCER:1, IMMUNE:2, SNAKE:3, WALL:4};
+var grid;
+
+function mkGrid(){grid=[];for(var r=0;r<GH;r++){grid.push([]);for(var c=0;c<GW;c++)grid[r].push(CELL.EMPTY);}}
+function gAt(c,r){if(c<0||c>=GW||r<0||r>=GH)return CELL.WALL;return grid[r][c];}
+function gSet(c,r,v){if(c>=0&&c<GW&&r>=0&&r<GH)grid[r][c]=v;}
+
+// ── Game state ────────────────────────────────────────────────
+var S;
+function mkState(){
+  return{
+    snake:[],dir:{dx:1,dy:0},nextDir:{dx:1,dy:0},
+    growing:0,score:0,lives:3,level:1,cellsEaten:0,
+    stepMs:220,stepAcc:0,immuneStep:0,
+    cells:[],      // cancer cells: {x,y,glow,resistant}
+    immunes:[],    // immune cells: {x,y,dir,timer,stunned}
+    particles:[],  // visual particles
+    ability:null,  // active ability: {type,stepsLeft}
+    abilityQueue:[],
+    invulnerable:0,// steps of invulnerability after hit
+    running:false,
+    stealthActive:false,
+  };
+}
+
+// ── Device ────────────────────────────────────────────────────
+var isMobile=window.innerWidth<=700||('ontouchstart' in window);
+var DPR=Math.min(window.devicePixelRatio||1,isMobile?1.5:2);
+var MC=document.getElementById('main-canvas');
+var mx=MC.getContext('2d',{alpha:false});
+
+function resizeCanvas(){
+  var p=document.getElementById('main-panel');
+  var w=p.clientWidth,h=p.clientHeight;
+  MC.width=Math.round(w*DPR);MC.height=Math.round(h*DPR);
+  MC.style.width=w+'px';MC.style.height=h+'px';
+  mx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resizeCanvas);
+
+// ── Isometric projection ──────────────────────────────────────
+// Standard isometric: x_screen = (col-row)*TW/2, y_screen = (col+row)*TH/2
+var ISO={TW:40,TH:20,TZ:18};
+var isoOffX,isoOffY;
+
+function isoCalcOff(){
+  var W=MC.width/DPR,H=MC.height/DPR;
+  isoOffX=W/2;
+  isoOffY=H*.18+((GH)*ISO.TH/2);
+}
+
+function isoXY(col,row){
+  return{
+    x:isoOffX+(col-row)*ISO.TW/2,
+    y:isoOffY+(col+row)*ISO.TH/2
+  };
+}
+
+// Draw an isometric block at grid (col,row) with height factor h (1=one tile)
+function drawIsoBlock(col,row,topCol,leftCol,rightCol,h,outline){
+  h=h||1;outline=outline||false;
+  var TW=ISO.TW,TH=ISO.TH,TZ=ISO.TZ*h;
+  var p=isoXY(col,row);
+  var x=p.x,y=p.y;
+
+  // Top face
+  mx.fillStyle=topCol;
+  mx.beginPath();
+  mx.moveTo(x,        y-TZ);
+  mx.lineTo(x+TW/2,   y+TH/2-TZ);
+  mx.lineTo(x,        y+TH-TZ);
+  mx.lineTo(x-TW/2,   y+TH/2-TZ);
+  mx.closePath();mx.fill();
+  if(outline){mx.strokeStyle=outline;mx.lineWidth=.8;mx.stroke();}
+
+  // Left face
+  mx.fillStyle=leftCol;
+  mx.beginPath();
+  mx.moveTo(x-TW/2, y+TH/2-TZ);
+  mx.lineTo(x,      y+TH-TZ);
+  mx.lineTo(x,      y+TH);
+  mx.lineTo(x-TW/2, y+TH/2);
+  mx.closePath();mx.fill();
+  if(outline){mx.strokeStyle=outline;mx.lineWidth=.8;mx.stroke();}
+
+  // Right face
+  mx.fillStyle=rightCol;
+  mx.beginPath();
+  mx.moveTo(x+TW/2, y+TH/2-TZ);
+  mx.lineTo(x,      y+TH-TZ);
+  mx.lineTo(x,      y+TH);
+  mx.lineTo(x+TW/2, y+TH/2);
+  mx.closePath();mx.fill();
+  if(outline){mx.strokeStyle=outline;mx.lineWidth=.8;mx.stroke();}
+}
+
+// Draw a flat isometric tile (floor)
+function drawIsoTile(col,row,fillCol,outline){
+  var TW=ISO.TW,TH=ISO.TH;
+  var p=isoXY(col,row);var x=p.x,y=p.y;
+  mx.fillStyle=fillCol;
+  mx.beginPath();
+  mx.moveTo(x,      y);
+  mx.lineTo(x+TW/2, y+TH/2);
+  mx.lineTo(x,      y+TH);
+  mx.lineTo(x-TW/2, y+TH/2);
+  mx.closePath();mx.fill();
+  if(outline){mx.strokeStyle=outline;mx.lineWidth=.5;mx.stroke();}
+}
+
+
+// ── Tetris & Car rendering helpers ────────────────────────────
+
+// Darken a hex colour (f=0 → black, f=1 → original)
+function darkenHex(h,f){
+  function hd(s){return[parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)];}
+  var c=hd(h);return'rgb('+Math.round(c[0]*f)+','+Math.round(c[1]*f)+','+Math.round(c[2]*f)+')';}
+
+// Tetris piece colours (I O T S Z J L)
+var TETRIS_COLS=['#00e4e4','#e4e400','#9000cc','#cc0000','#00cc00','#0050cc','#cc7800'];
+var TETRIS_NAMES=['I','O','T','S','Z','J','L'];
+
+// Draw a cancer cell as a Tetris block
+function drawTetrisBlock(c,r,resistant,t){
+  var pi=(c*7+r*3+5)%7;
+  if(resistant) pi=3;                   // S-piece red for resistant
+  var col=TETRIS_COLS[pi];
+  var TW=ISO.TW,TH=ISO.TH,TZ=ISO.TZ*(resistant?1.35:1.0);
+  var pulse=.85+Math.sin(t*2.5+(c+r)*.7)*.15;
+  var p2=isoXY(c,r);var x=p2.x,y=p2.y;
+  var topY=y-TZ,midY=y+TH/2-TZ,botY=y+TH-TZ;
+  // ── Top face
+  if(!isMobile){mx.shadowColor=col;mx.shadowBlur=12*pulse;}
+  mx.fillStyle=col;
+  mx.beginPath();mx.moveTo(x,topY);mx.lineTo(x+TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x-TW/2,midY);mx.closePath();mx.fill();
+  // Bold white outline (Tetris style)
+  mx.strokeStyle='rgba(255,255,255,.55)';mx.lineWidth=1.5;mx.stroke();
+  // Highlight bevel
+  mx.fillStyle='rgba(255,255,255,.22)';
+  mx.beginPath();mx.moveTo(x,topY+2);mx.lineTo(x+TW*.38,midY-TH*.28);mx.lineTo(x,midY-TH*.06);mx.lineTo(x-TW*.38,midY-TH*.28);mx.closePath();mx.fill();
+  // Shadow bevel
+  mx.fillStyle='rgba(0,0,0,.2)';
+  mx.beginPath();mx.moveTo(x,midY+TH*.05);mx.lineTo(x+TW*.38,midY+TH*.27);mx.lineTo(x,botY-2);mx.lineTo(x-TW*.38,midY+TH*.27);mx.closePath();mx.fill();
+  // Centre pip
+  mx.fillStyle='rgba(0,0,0,.35)';mx.beginPath();mx.arc(x,midY,3.5,0,Math.PI*2);mx.fill();
+  mx.fillStyle='rgba(255,255,255,.6)';mx.beginPath();mx.arc(x-1,midY-1,1.5,0,Math.PI*2);mx.fill();
+  mx.shadowBlur=0;
+  // ── Left face (dark)
+  mx.fillStyle=darkenHex(col,.45);
+  mx.beginPath();mx.moveTo(x-TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x,y+TH);mx.lineTo(x-TW/2,y+TH/2);mx.closePath();mx.fill();
+  mx.strokeStyle='rgba(255,255,255,.16)';mx.lineWidth=.8;mx.stroke();
+  // ── Right face (medium)
+  mx.fillStyle=darkenHex(col,.32);
+  mx.beginPath();mx.moveTo(x+TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x,y+TH);mx.lineTo(x+TW/2,y+TH/2);mx.closePath();mx.fill();
+  mx.strokeStyle='rgba(255,255,255,.1)';mx.lineWidth=.8;mx.stroke();
+  // Piece-type label
+  if(!isMobile){
+    mx.fillStyle='rgba(255,255,255,.55)';mx.font='bold 7px Courier New';mx.textAlign='center';
+    mx.fillText(TETRIS_NAMES[pi],x,midY+1);
+  }
+  if(resistant){mx.fillStyle='#ff88ff';mx.font='bold 8px Courier New';mx.textAlign='center';mx.fillText('R',x,topY-4);}
+}
+
+// Draw an immune cell as a grey Tetris "garbage block"
+function drawImmuneTetris(c,r,stealthActive,t){
+  var TW=ISO.TW,TH=ISO.TH,TZ=ISO.TZ*.9;
+  var ipulse=.65+Math.sin(t*5+(c-r)*.8)*.3;
+  var p2=isoXY(c,r);var x=p2.x,y=p2.y;
+  var topY=y-TZ,midY=y+TH/2-TZ,botY=y+TH-TZ;
+  var baseCol=stealthActive?'#223344':'#8899aa';
+  var topCol=stealthActive?lerpCol('#223344','#334455',ipulse):lerpCol('#667788',baseCol,ipulse);
+  // Top
+  if(!isMobile){mx.shadowColor=stealthActive?'#334455':'#88ccff';mx.shadowBlur=8*ipulse;}
+  mx.fillStyle=topCol;
+  mx.beginPath();mx.moveTo(x,topY);mx.lineTo(x+TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x-TW/2,midY);mx.closePath();mx.fill();
+  mx.strokeStyle='rgba(255,255,255,.38)';mx.lineWidth=1.5;mx.stroke();
+  mx.fillStyle='rgba(255,255,255,.15)';
+  mx.beginPath();mx.moveTo(x,topY+2);mx.lineTo(x+TW*.35,midY-TH*.26);mx.lineTo(x,midY-TH*.05);mx.lineTo(x-TW*.35,midY-TH*.26);mx.closePath();mx.fill();
+  mx.fillStyle='rgba(0,0,0,.28)';mx.beginPath();mx.arc(x,midY,3.5,0,Math.PI*2);mx.fill();
+  mx.fillStyle='rgba(255,255,255,.5)';mx.beginPath();mx.arc(x-1,midY-1,1.5,0,Math.PI*2);mx.fill();
+  mx.shadowBlur=0;
+  // Left
+  mx.fillStyle=darkenHex(stealthActive?'#334455':'#8899aa',.48);
+  mx.beginPath();mx.moveTo(x-TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x,y+TH);mx.lineTo(x-TW/2,y+TH/2);mx.closePath();mx.fill();
+  // Right
+  mx.fillStyle=darkenHex(stealthActive?'#334455':'#8899aa',.36);
+  mx.beginPath();mx.moveTo(x+TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x,y+TH);mx.lineTo(x+TW/2,y+TH/2);mx.closePath();mx.fill();
+  // Danger spikes on top surface
+  if(!stealthActive){
+    mx.strokeStyle='#88ccffaa';mx.lineWidth=1;
+    for(var sp=0;sp<4;sp++){
+      var sa=sp/4*Math.PI*2+t*2;
+      mx.beginPath();mx.moveTo(x,midY);
+      mx.lineTo(x+Math.cos(sa)*TW*.42,midY+Math.sin(sa)*TH*.85*ipulse);mx.stroke();
+    }
+  }
+}
+
+// Draw the snake head as an isometric car
+function drawCarHead(c,r,dir,t){
+  var TW=ISO.TW,TH=ISO.TH,TZ=ISO.TZ*1.38;
+  var p2=isoXY(c,r);var x=p2.x,y=p2.y;
+  var topY=y-TZ,midY=y+TH/2-TZ,botY=y+TH-TZ;
+  // Headlight & tail positions per direction
+  // Iso corners: N=(x,topY) E=(x+TW/2,midY) S=(x,botY) W=(x-TW/2,midY)
+  var HL,TL; // headlight pair, taillight pair
+  if(dir.dx===1){       // east
+    HL=[{x:x+TW*.40,y:midY-5},{x:x+TW*.30,y:midY+4}];
+    TL=[{x:x-TW*.40,y:midY-5},{x:x-TW*.30,y:midY+4}];
+  } else if(dir.dx===-1){ // west
+    HL=[{x:x-TW*.40,y:midY-5},{x:x-TW*.30,y:midY+4}];
+    TL=[{x:x+TW*.40,y:midY-5},{x:x+TW*.30,y:midY+4}];
+  } else if(dir.dy===-1){ // north
+    HL=[{x:x-TW*.22,y:topY+8},{x:x+TW*.22,y:topY+8}];
+    TL=[{x:x-TW*.22,y:botY-4},{x:x+TW*.22,y:botY-4}];
+  } else {                // south
+    HL=[{x:x-TW*.22,y:botY-4},{x:x+TW*.22,y:botY-4}];
+    TL=[{x:x-TW*.22,y:topY+8},{x:x+TW*.22,y:topY+8}];
+  }
+  // Car body top face
+  if(!isMobile){mx.shadowColor='#00ff88';mx.shadowBlur=22;}
+  mx.fillStyle='#0c2040';
+  mx.beginPath();mx.moveTo(x,topY);mx.lineTo(x+TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x-TW/2,midY);mx.closePath();mx.fill();
+  mx.strokeStyle='#00ff8877';mx.lineWidth=2;mx.stroke();
+  mx.shadowBlur=0;
+  // Car roof / cabin (inset diamond)
+  var rs=.50;
+  mx.fillStyle='#071830';
+  mx.beginPath();
+  mx.moveTo(x,topY+(botY-topY)*(1-rs)*.5);
+  mx.lineTo(x+TW/2*rs,midY);
+  mx.lineTo(x,botY-(botY-topY)*(1-rs)*.5);
+  mx.lineTo(x-TW/2*rs,midY);
+  mx.closePath();mx.fill();
+  // Windshield
+  var wfx=(HL[0].x+HL[1].x)/2,wfy=(HL[0].y+HL[1].y)/2;
+  mx.fillStyle='rgba(100,220,255,.32)';
+  mx.beginPath();mx.arc(wfx*.55+x*.45,wfy*.55+midY*.45,5.5,0,Math.PI*2);mx.fill();
+  // Headlights
+  if(!isMobile){mx.shadowColor='#ffffcc';mx.shadowBlur=10;}
+  mx.fillStyle='#ffffcc';
+  HL.forEach(function(h){mx.beginPath();mx.arc(h.x,h.y,2.8,0,Math.PI*2);mx.fill();});
+  mx.shadowBlur=0;
+  // Tail lights
+  if(!isMobile){mx.shadowColor='#ff3300';mx.shadowBlur=6;}
+  mx.fillStyle='#ff2200';
+  TL.forEach(function(tl){mx.beginPath();mx.arc(tl.x,tl.y,2.2,0,Math.PI*2);mx.fill();});
+  mx.shadowBlur=0;
+  // Wheels (four tile edge midpoints)
+  [[x+TW*.5,midY],[x-TW*.5,midY],[x,topY+4],[x,botY-2]].forEach(function(w){
+    mx.fillStyle='#0a0a0a';mx.beginPath();mx.ellipse(w[0],w[1],5.5,3,0,0,Math.PI*2);mx.fill();
+    mx.strokeStyle='#444';mx.lineWidth=.5;mx.stroke();
+    mx.strokeStyle='#888';mx.lineWidth=.5;mx.beginPath();mx.ellipse(w[0],w[1],2.5,1.5,0,0,Math.PI*2);mx.stroke();
+  });
+  // Neon underglow
+  if(!isMobile){
+    mx.strokeStyle='#00ff8855';mx.lineWidth=2;mx.shadowColor='#00ff88';mx.shadowBlur=14;
+    mx.beginPath();mx.moveTo(x-TW*.4,midY+2);mx.lineTo(x,botY+1);mx.lineTo(x+TW*.4,midY+2);mx.stroke();
+    mx.shadowBlur=0;
+  }
+  // Block faces
+  mx.fillStyle='#06152e';
+  mx.beginPath();mx.moveTo(x-TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x,y+TH);mx.lineTo(x-TW/2,y+TH/2);mx.closePath();mx.fill();
+  mx.strokeStyle='#00ff8830';mx.lineWidth=1;mx.stroke();
+  mx.fillStyle='#08192e';
+  mx.beginPath();mx.moveTo(x+TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x,y+TH);mx.lineTo(x+TW/2,y+TH/2);mx.closePath();mx.fill();
+  mx.strokeStyle='#00ff8830';mx.lineWidth=1;mx.stroke();
+}
+
+// Draw a trailing car segment
+function drawCarSegment(c,r,segI,snLen,t){
+  var tpct=1-(segI/snLen);
+  var TW=ISO.TW,TH=ISO.TH,TZ=ISO.TZ*(.62+tpct*.3);
+  var p2=isoXY(c,r);var x=p2.x,y=p2.y;
+  var topY=y-TZ,midY=y+TH/2-TZ,botY=y+TH-TZ;
+  mx.globalAlpha=.45+tpct*.55;
+  // Body
+  mx.fillStyle=tpct>.6?'#091d35':'#050f1e';
+  mx.beginPath();mx.moveTo(x,topY);mx.lineTo(x+TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x-TW/2,midY);mx.closePath();mx.fill();
+  mx.strokeStyle='#00ff8830';mx.lineWidth=1;mx.stroke();
+  // Window strip
+  mx.fillStyle='#0d2e45';
+  mx.beginPath();
+  mx.moveTo(x-TW*.30,midY-3);mx.lineTo(x+TW*.30,midY-3);
+  mx.lineTo(x+TW*.18,midY+5);mx.lineTo(x-TW*.18,midY+5);
+  mx.closePath();mx.fill();
+  // Faces
+  mx.fillStyle='#040d1c';
+  mx.beginPath();mx.moveTo(x-TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x,y+TH);mx.lineTo(x-TW/2,y+TH/2);mx.closePath();mx.fill();
+  mx.fillStyle='#060f22';
+  mx.beginPath();mx.moveTo(x+TW/2,midY);mx.lineTo(x,botY);mx.lineTo(x,y+TH);mx.lineTo(x+TW/2,y+TH/2);mx.closePath();mx.fill();
+  // Small side wheels
+  [[x+TW*.46,midY],[x-TW*.46,midY]].forEach(function(w){
+    mx.fillStyle='#0a0a0a';mx.beginPath();mx.ellipse(w[0],w[1],3.5,2,0,0,Math.PI*2);mx.fill();
+  });
+  mx.globalAlpha=1;
+}
+
+// ── Render ────────────────────────────────────────────────────
+var _t0=Date.now();
+
+function render(){
+  var W=MC.width/DPR,H=MC.height/DPR,t=(Date.now()-_t0)/1000;
+  mx.fillStyle='#010608';mx.fillRect(0,0,W,H);
+  isoCalcOff();
+
+  // Painter's algorithm: draw back-to-front
+  // Row 0..GH-1, within row col 0..GW-1
+  for(var r=0;r<GH;r++){
+    for(var c=0;c<GW;c++){
+      var v=gAt(c,r);
+      var isSnake=snakeCellMap&&snakeCellMap[r+'_'+c]!==undefined;
+
+      // Floor tile
+      var edge=(c===0||c===GW-1||r===0||r===GH-1);
+      var floorCol=edge?'#020c0e':'#030a0c';
+      var lineCol=edge?'#00ff8808':'#00ff8804';
+      drawIsoTile(c,r,floorCol,lineCol);
+
+      // Cancer cell — drawn as a Tetris block
+      if(v===CELL.CANCER){
+        var ci=cancerIdx[r+'_'+c];
+        var cc2=ci!==undefined?S.cells[ci]:null;
+        drawTetrisBlock(c,r,!!(cc2&&cc2.resistant),t);
+      }
+
+      // Immune cell — drawn as a grey Tetris garbage block
+      else if(v===CELL.IMMUNE){
+        drawImmuneTetris(c,r,S.stealthActive,t);
+      }
+
+      // Snake — head drawn as car, body as car segments
+      if(isSnake){
+        var segI=snakeCellMap[r+'_'+c];
+        if(segI===0){
+          drawCarHead(c,r,S.dir,t);
+        } else {
+          drawCarSegment(c,r,segI,S.snake.length,t);
+        }
+      }
+    }
+  }
+
+  // Particles
+  drawParticles(t);
+
+  // Invulnerable flash
+  if(S.invulnerable>0&&Math.floor(t*10)%2===0){
+    mx.fillStyle='rgba(0,255,136,.06)';mx.fillRect(0,0,W,H);
+  }
+
+  // Ability active overlay
+  if(S.ability){
+    var aPct=S.ability.stepsLeft/S.ability.maxSteps;
+    mx.fillStyle='rgba(0,255,136,.03)';mx.fillRect(0,0,W,H);
+    // Progress bar bottom
+    mx.fillStyle='#00ff8844';mx.fillRect(0,H-2,W*aPct,2);
+  }
+}
+
+// ── Snake index map (for O(1) render lookup) ──────────────────
+var snakeCellMap={}, cancerIdx={};
+function rebuildMaps(){
+  snakeCellMap={};
+  for(var i=0;i<S.snake.length;i++) snakeCellMap[S.snake[i].y+'_'+S.snake[i].x]=i;
+  cancerIdx={};
+  for(var j=0;j<S.cells.length;j++) if(!S.cells[j].dead) cancerIdx[S.cells[j].y+'_'+S.cells[j].x]=j;
+}
+
+// ── Particles ─────────────────────────────────────────────────
+function spawnParticles(x,y,col,n,spread){
+  spread=spread||60;
+  for(var i=0;i<n;i++){
+    var a=Math.random()*Math.PI*2,s=30+Math.random()*spread;
+    var p=isoXY(x,y);
+    S.particles.push({px:p.x+(Math.random()-.5)*10,py:p.y+(Math.random()-.5)*10,
+                      vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.8,maxL:.8,col:col,sz:2+Math.random()*3});
+  }
+}
+function updateParticles(dt){
+  for(var i=S.particles.length-1;i>=0;i--){
+    var p=S.particles[i];p.life-=dt;p.px+=p.vx*dt;p.py+=p.vy*dt;p.vx*=.88;p.vy*=.88;
+    if(p.life<=0)S.particles.splice(i,1);
+  }
+}
+function drawParticles(){
+  S.particles.forEach(function(p){
+    mx.save();mx.globalAlpha=p.life/p.maxL;mx.fillStyle=p.col;
+    if(!isMobile){mx.shadowColor=p.col;mx.shadowBlur=6;}
+    mx.beginPath();mx.arc(p.px,p.py,p.sz,0,Math.PI*2);mx.fill();mx.restore();
+  });
+}
+
+// ── Cancer cell seeding ───────────────────────────────────────
+function seedCancer(n){
+  for(var i=0;i<n;i++) spawnCancerCell();
+}
+function spawnCancerCell(){
+  var tries=0,x,y;
+  do{x=1+Math.floor(Math.random()*(GW-2));y=1+Math.floor(Math.random()*(GH-2));tries++;}
+  while((gAt(x,y)!==CELL.EMPTY)&&tries<200);
+  if(tries>=200) return;
+  var cell={x:x,y:y,glow:Math.random(),resistant:Math.random()<.12};
+  S.cells.push(cell);gSet(x,y,CELL.CANCER);
+  cancerIdx[y+'_'+x]=S.cells.length-1;
+}
+
+// ── Immune cells ──────────────────────────────────────────────
+var IMM_DIRS=[{dx:1,dy:0},{dx:-1,dy:0},{dx:0,dy:1},{dx:0,dy:-1}];
+function spawnImmune(){
+  var tries=0,x,y;
+  do{x=1+Math.floor(Math.random()*(GW-2));y=1+Math.floor(Math.random()*(GH-2));tries++;}
+  while((gAt(x,y)!==CELL.EMPTY)&&tries<200);
+  if(tries>=200) return;
+  var d=IMM_DIRS[Math.floor(Math.random()*4)];
+  S.immunes.push({x:x,y:y,dx:d.dx,dy:d.dy,timer:0,stunned:0});
+  gSet(x,y,CELL.IMMUNE);
+}
+function stepImmunes(){
+  S.immunes.forEach(function(im){
+    if(im.stunned>0){im.stunned--;return;}
+    gSet(im.x,im.y,CELL.EMPTY);
+    var nx=im.x+im.dx,ny=im.y+im.dy;
+    // Check if blocked
+    if(gAt(nx,ny)!==CELL.EMPTY){
+      // Try turning
+      var dirs=IMM_DIRS.slice().sort(function(){return Math.random()-.5;});
+      var moved=false;
+      for(var d=0;d<dirs.length;d++){
+        var tx=im.x+dirs[d].dx,ty=im.y+dirs[d].dy;
+        if(gAt(tx,ty)===CELL.EMPTY){im.x=tx;im.y=ty;im.dx=dirs[d].dx;im.dy=dirs[d].dy;moved=true;break;}
+      }
+      if(!moved){/* stay */}
+    } else {
+      im.x=nx;im.y=ny;
+    }
+    gSet(im.x,im.y,CELL.IMMUNE);
+  });
+}
+
+// ── Snake movement ────────────────────────────────────────────
+function snakeStep(){
+  if(!S.running) return;
+  PLY.tick();
+
+  var d=S.nextDir;S.dir=d;
+  var head=S.snake[0];
+  var nx=head.x+d.dx, ny=head.y+d.dy;
+
+  // Wall collision
+  if(nx<0||nx>=GW||ny<0||ny>=GH){handleDeath('HIT BOUNDARY');return;}
+
+  // Self collision
+  var hitsself=(snakeCellMap[ny+'_'+nx]!==undefined && (S.snake.length<3?false:snakeCellMap[ny+'_'+nx]!==S.snake.length-1));
+  if(hitsself&&S.invulnerable<=0&&!S.stealthActive){handleDeath('SELF INTERSECTION');return;}
+
+  var cellVal=gAt(nx,ny);
+
+  // Immune collision
+  if(cellVal===CELL.IMMUNE&&S.invulnerable<=0&&!S.stealthActive){handleDeath('IMMUNE RESPONSE');return;}
+
+  // Cancer cell eaten
+  var ate=false;
+  if(cellVal===CELL.CANCER){
+    var ci=cancerIdx[ny+'_'+nx];
+    if(ci!==undefined){
+      var cc2=S.cells[ci];
+      if(!cc2.resistant){
+        cc2.dead=true;
+        gSet(nx,ny,CELL.EMPTY);
+        S.growing+=3;S.score+=10*(S.level);S.cellsEaten++;
+        spawnParticles(nx,ny,CANCER[activeCancer].color,10);
+        if(S.cells.filter(function(c){return!c.dead;}).length<5) seedCancer(3);
+      } else {
+        // Resistant: need a special ability
+        showAlert('DRUG RESISTANCE — USE PLY COMBO');
+        gSet(nx,ny,CELL.EMPTY);
+      }
+      ate=true;
+    }
+  }
+
+  // Move snake
+  if(!ate&&S.growing===0) gSet(head.x,head.y,CELL.EMPTY); // clear tail position? No — tail will be moved below
+  S.snake.unshift({x:nx,y:ny});
+  if(S.growing>0){S.growing--;} else {
+    var tail=S.snake.pop();
+    if(!snakeCellMap.hasOwnProperty(tail.y+'_'+tail.x)||(snakeCellMap[tail.y+'_'+tail.x]===S.snake.length)){
+      gSet(tail.x,tail.y,CELL.EMPTY);
+    }
+  }
+  // Mark all snake cells
+  S.snake.forEach(function(seg){gSet(seg.x,seg.y,CELL.SNAKE);});
+  rebuildMaps();
+
+  // Move immunes every 3 steps
+  S.immuneStep=(S.immuneStep||0)+1;
+  if(S.immuneStep%3===0) stepImmunes();
+
+  // Ability countdown
+  if(S.ability){
+    S.ability.stepsLeft--;
+    if(S.ability.stepsLeft<=0){
+      S.ability=null;S.stealthActive=false;S.stepMs=DIFF[activeDiff].baseMs;
+      updateSpeedBar();showAbility('ABILITY EXPIRED');updateSideStats();
+    }
+  }
+  if(S.invulnerable>0) S.invulnerable--;
+
+  // Level up
+  if(S.cellsEaten>0&&S.cellsEaten%8===0){
+    S.level++;S.stepMs=Math.max(60,S.stepMs-10);
+    spawnImmune();
+    showAlert('LEVEL '+S.level+' — TUMOR AGGRESSION INCREASED');
+    updateSpeedBar();
+  }
+  updateSideStats();
+  updateHUD();
+}
+
+// ── Abilities (PLY semantic actions) ─────────────────────────
+function execAbility(action){
+  switch(action){
+    case 'SPEED_BURST':
+      S.stepMs=Math.max(50,S.stepMs*.55);
+      setAbility('SPEED BURST',12,action);
+      spawnParticles(S.snake[0].x,S.snake[0].y,'#00ff88',14,80);
+      break;
+    case 'AREA_KILL':
+      var hd=S.snake[0],killed=0;
+      S.cells.forEach(function(c){
+        if(c.dead) return;
+        if(Math.abs(c.x-hd.x)<=3&&Math.abs(c.y-hd.y)<=3){
+          c.dead=true;gSet(c.x,c.y,CELL.EMPTY);S.score+=5;S.cellsEaten++;killed++;
+          spawnParticles(c.x,c.y,CANCER[activeCancer].color,6);
+        }
+      });
+      if(S.cells.filter(function(c){return!c.dead;}).length<5) seedCancer(4);
+      showAlert('AREA KILL — '+killed+' CELLS CLEARED');
+      break;
+    case 'NANOBOT_SCAN':
+      // Reveal resistant cells + bonus
+      var bonus=0;
+      S.cells.forEach(function(c){if(!c.dead&&c.resistant){c.resistant=false;bonus+=2;}});
+      S.score+=bonus*10;
+      showAlert('NANOBOT SCAN — '+bonus+' RESISTANT CELLS DEACTIVATED');
+      spawnParticles(S.snake[0].x,S.snake[0].y,'#00aaff',18,100);
+      break;
+    case 'CAR_T_EXPAND':
+      S.growing+=6;setAbility('CAR-T EXPANSION',8,action);
+      showAlert('CAR-T CLONAL EXPANSION +6 SEGMENTS');
+      spawnParticles(S.snake[0].x,S.snake[0].y,'#00ff88',20,60);
+      break;
+    case 'IMMUNE_EVADE':
+      S.stealthActive=true;setAbility('IMMUNE EVASION',15,action);
+      showAlert('IMMUNE EVASION ACTIVE');
+      break;
+    case 'VIRUS_BURST':
+      var hd2=S.snake[0],vkilled=0;
+      var nbrs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+      nbrs.forEach(function(n){
+        var tx=hd2.x+n[0],ty=hd2.y+n[1];
+        S.cells.forEach(function(c){
+          if(!c.dead&&c.x===tx&&c.y===ty){c.dead=true;gSet(c.x,c.y,CELL.EMPTY);S.score+=8;S.cellsEaten++;vkilled++;spawnParticles(c.x,c.y,'#ffaa00',8);}
+        });
+      });
+      if(S.cells.filter(function(c){return!c.dead;}).length<5) seedCancer(3);
+      showAlert('VIRAL BURST — '+vkilled+' CELLS LYSED');
+      break;
+    case 'STEALTH':
+      S.stealthActive=true;setAbility('STEALTH MODE',12,action);
+      showAlert('STEALTH ENGAGED — IMMUNE BLIND');
+      break;
+    case 'MEGA_KILL':
+      var mk=0;
+      S.cells.forEach(function(c){if(!c.dead){c.dead=true;gSet(c.x,c.y,CELL.EMPTY);S.score+=10;S.cellsEaten++;mk++;spawnParticles(c.x,c.y,CANCER[activeCancer].color,5);}});
+      seedCancer(6);S.score+=50;
+      showAlert('MEGA KILL — ALL '+mk+' CANCER CELLS ELIMINATED');
+      spawnParticles(S.snake[0].x,S.snake[0].y,'#ffff00',30,120);
+      break;
+  }
+  rebuildMaps();updateHUD();updateSideStats();updatePLYPanel();
+}
+
+function setAbility(name,steps,type){
+  S.ability={name:name,type:type,stepsLeft:steps,maxSteps:steps};
+  showAbility(name+' ACTIVE');
+  var el=document.getElementById('sp-ability');if(el)el.textContent=name;
+}
+
+// ── Death / respawn ───────────────────────────────────────────
+function handleDeath(reason){
+  S.lives--;showAlert('INTERCEPTED — '+reason);
+  spawnParticles(S.snake[0].x,S.snake[0].y,'#ff4444',20,80);
+  if(S.lives<=0){endGame();return;}
+  // Respawn: shorten snake to 3
+  S.snake.forEach(function(seg){gSet(seg.x,seg.y,CELL.EMPTY);});
+  initSnake();S.invulnerable=8;S.dir={dx:1,dy:0};S.nextDir={dx:1,dy:0};
+  updateHUD();
+}
+
+// ── Init snake ────────────────────────────────────────────────
+function initSnake(){
+  var sx=Math.floor(GW/2),sy=Math.floor(GH/2);
+  S.snake=[{x:sx,y:sy},{x:sx-1,y:sy},{x:sx-2,y:sy}];
+  S.snake.forEach(function(seg){gSet(seg.x,seg.y,CELL.SNAKE);});
+  rebuildMaps();
+}
+
+// ── End game ─────────────────────────────────────────────────
+function endGame(){
+  S.running=false;
+  document.getElementById('end-title').textContent='PROTOCOL TERMINATED';
+  document.getElementById('end-title').style.color='#ff4444';
+  document.getElementById('end-body').innerHTML='Immune response overwhelmed the agent chain.<br>Score: '+S.score+' · Cells cleared: '+S.cellsEaten+' · PLY matches: '+PLY.matchCount+'<br>Cancer type: '+CANCER[activeCancer].name;
+  document.getElementById('endscreen').classList.add('show');
+}
+
+// ── HUD ───────────────────────────────────────────────────────
+var _alertT,_abT;
+function showAlert(msg){
+  var el=document.getElementById('hud-alert');if(!el)return;
+  el.textContent=msg;el.style.opacity=1;clearTimeout(_alertT);
+  _alertT=setTimeout(function(){el.style.opacity=0;},2000);
+}
+function showAbility(msg){
+  var el=document.getElementById('hud-ability');if(!el)return;
+  el.textContent=msg;el.style.opacity=1;clearTimeout(_abT);
+  _abT=setTimeout(function(){el.style.opacity=0;},3000);
+}
+function updateHUD(){
+  var sv=document.getElementById('score-val');if(sv)sv.textContent=S.score;
+  var lv=document.getElementById('lives-val');if(lv)lv.textContent=S.lives;
+  var lev=document.getElementById('level-val');if(lev)lev.textContent=S.level;
+  var cv=document.getElementById('cancer-val');if(cv)cv.textContent=S.cellsEaten;
+}
+function updateSpeedBar(){
+  var dMs=DIFF[activeDiff].baseMs;
+  var pct=Math.max(0,Math.min(100,100*(1-(S.stepMs-60)/(dMs-60))));
+  var sf=document.getElementById('speed-fill');if(sf)sf.style.width=pct+'%';
+}
+function updateSideStats(){
+  var sp=document.getElementById('sp-len');if(sp)sp.textContent=S.snake.length;
+  var ss=document.getElementById('sp-spd');if(ss)ss.textContent=Math.round(S.stepMs);
+  var sa=document.getElementById('sp-ability');if(sa)sa.textContent=S.ability?S.ability.name:'NONE';
+  var st=document.getElementById('sp-target');if(st)st.textContent=CANCER[activeCancer].name;
+}
+
+// ── PLY side panel ────────────────────────────────────────────
+function updatePLYPanel(){
+  // Token buffer visualization
+  var tb=document.getElementById('token-buf');
+  if(tb){
+    var syms=PLY.buf.map(function(t){return t.replace('T_','');});
+    tb.textContent=syms.length?syms.join(' '):'—';
+  }
+  // Hint: partial match
+  var hint=document.getElementById('buf-hint');
+  if(hint){
+    var partial='';
+    PLY.grammar.forEach(function(rule){
+      if(rule.cd>0) return;
+      var buf=PLY.buf,pat=rule.pat;
+      for(var plen=pat.length-1;plen>=1;plen--){
+        if(buf.length>=plen){
+          var tail=buf.slice(buf.length-plen);
+          var match=true;
+          for(var j=0;j<plen;j++){if(tail[j]!==pat[j]){match=false;break;}}
+          if(match&&plen<pat.length){partial='→ '+rule.name.replace('p_','');break;}
+        }
+      }
+    });
+    hint.textContent=partial;hint.style.color=partial?'#00ff8888':'#113';
+  }
+  // Parse log
+  var lb=document.getElementById('ply-log-body');
+  if(lb){
+    lb.innerHTML=PLY.log.slice(0,8).map(function(e){
+      return '<div><span class="match">▶ '+e.label+'</span></div>';
+    }).join('')+(PLY.log.length===0?'<div style="color:#112">awaiting parse…</div>':'');
+  }
+  var mc=document.getElementById('sp-matches');
+  if(mc)mc.textContent=PLY.matchCount+' MATCHES';
+
+  // Mobile log
+  var ml=document.getElementById('mob-ply-body');
+  if(ml){
+    var syms2=PLY.buf.map(function(t){return t.replace('T_','');});
+    var bufStr=syms2.length?'<span class="tok">'+syms2.join(' ')+'</span><br>':'';
+    var last=PLY.log[0]?'<span class="match">'+PLY.log[0].label+'</span>':'awaiting…';
+    ml.innerHTML=bufStr+last;
+  }
+
+  // Grammar rule list (highlight active/cooldown)
+  var rl=document.getElementById('rule-list');
+  if(rl&&rl.children.length===0){
+    PLY.grammar.forEach(function(rule,i){
+      var div=document.createElement('div');div.className='rule-line';div.id='rule_'+i;
+      div.innerHTML='<span class="rule-pat">'+rule.pat.map(function(t){return t.replace('T_','');}).join(' ')+'</span>'+
+                    '<span class="rule-name">'+rule.name.replace('p_','').replace(/_/g,' ')+'</span>';
+      rl.appendChild(div);
+    });
+  }
+  // Update cooldown visibility
+  if(rl){
+    PLY.grammar.forEach(function(rule,i){
+      var el=document.getElementById('rule_'+i);if(!el)return;
+      el.style.opacity=rule.cd>0?'0.2':'0.75';
+    });
+  }
+
+  // PLY flash
+  if(PLY.log[0]&&Date.now()-PLY.log[0].t<1200){
+    var pf=document.getElementById('ply-flash');
+    if(pf){pf.textContent='[PARSE MATCH] '+PLY.log[0].label;pf.style.opacity=1;}
+  } else {
+    var pf2=document.getElementById('ply-flash');if(pf2)pf2.style.opacity=0;
+  }
+}
+
+// ── Color helpers ─────────────────────────────────────────────
+function lerpCol(a,b,t){
+  function hx(s){return[parseInt(s.slice(1,3),16),parseInt(s.slice(3,5),16),parseInt(s.slice(5,7),16)];}
+  var ca=hx(a),cb=hx(b);
+  return'rgb('+Math.round(ca[0]+(cb[0]-ca[0])*t)+','+Math.round(ca[1]+(cb[1]-ca[1])*t)+','+Math.round(ca[2]+(cb[2]-ca[2])*t)+')';
+}
+
+// ── Input ─────────────────────────────────────────────────────
+var DIR_MAP={
+  ArrowUp:{dx:0,dy:-1,sym:'N'},ArrowDown:{dx:0,dy:1,sym:'S'},
+  ArrowLeft:{dx:-1,dy:0,sym:'W'},ArrowRight:{dx:1,dy:0,sym:'E'},
+  w:{dx:0,dy:-1,sym:'N'},W:{dx:0,dy:-1,sym:'N'},
+  s:{dx:0,dy:1,sym:'S'},S:{dx:0,dy:1,sym:'S'},
+  a:{dx:-1,dy:0,sym:'W'},A:{dx:-1,dy:0,sym:'W'},
+  d:{dx:1,dy:0,sym:'E'},D:{dx:1,dy:0,sym:'E'},
+};
+function handleDir(d){
+  if(!S||!S.running) return;
+  // Block reverse
+  if(d.dx===-S.dir.dx&&d.dy===-S.dir.dy) return;
+  S.nextDir=d;
+  PLY.lex(d.sym);
+  var action=PLY.parse();
+  if(action) execAbility(action);
+  updatePLYPanel();
+}
+window.addEventListener('keydown',function(e){
+  var d=DIR_MAP[e.key];if(d){e.preventDefault();handleDir(d);}
+},{passive:false});
+
+// ── Touch joystick ────────────────────────────────────────────
+var JZ=document.getElementById('joystick-zone'),JN=document.getElementById('joystick-nub');
+var joy={active:false,sx:0,sy:0,id:-1};
+function joyDir(dx,dy){
+  var JR=55,dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist<JR*.25){return;}
+  JN.style.left=(50+(dx/dist)*40)+'%';JN.style.top=(50+(dy/dist)*40)+'%';
+  var adx=Math.abs(dx),ady=Math.abs(dy);
+  if(adx>ady){handleDir(dx>0?DIR_MAP['ArrowRight']:DIR_MAP['ArrowLeft']);}
+  else{handleDir(dy>0?DIR_MAP['ArrowDown']:DIR_MAP['ArrowUp']);}
+}
+JZ.addEventListener('pointerdown',function(e){e.preventDefault();JZ.setPointerCapture(e.pointerId);joy.active=true;joy.id=e.pointerId;var r=JZ.getBoundingClientRect();joy.sx=r.left+r.width/2;joy.sy=r.top+r.height/2;},{passive:false});
+JZ.addEventListener('pointermove',function(e){e.preventDefault();if(!joy.active||e.pointerId!==joy.id)return;joyDir(e.clientX-joy.sx,e.clientY-joy.sy);},{passive:false});
+function joyOff(e){if(!joy.active||e.pointerId!==joy.id)return;joy.active=false;JN.style.left=JN.style.top='50%';}
+JZ.addEventListener('pointerup',joyOff,{passive:false});JZ.addEventListener('pointercancel',joyOff,{passive:false});
+function tbtn(id,fn){var el=document.getElementById(id);if(!el)return;el.addEventListener('pointerdown',function(e){e.preventDefault();el.classList.add('pressed');fn();},{passive:false});el.addEventListener('pointerup',function(){el.classList.remove('pressed');},{passive:false});}
+tbtn('tbtn-parse',function(){
+  // Manual parse attempt
+  var action=PLY.parse();if(action)execAbility(action);updatePLYPanel();
+});
+tbtn('tbtn-boost',function(){
+  // Force speed burst
+  S.stepMs=Math.max(55,S.stepMs*.7);updateSpeedBar();showAlert('MANUAL BURST ACTIVATED');
+});
+MC.addEventListener('touchstart',function(e){e.preventDefault();},{passive:false});
+
+// ── Game loop ─────────────────────────────────────────────────
+var _lastTs=0,_frameId=0;
+function loop(ts){
+  if(!S.running){_frameId=0;return;}
+  _frameId=requestAnimationFrame(loop);
+  var dt=Math.min((ts-_lastTs)/1000,.1);_lastTs=ts;
+  updateParticles(dt);
+  // Snake stepping (time-based)
+  S.stepAcc=(S.stepAcc||0)+(ts-(_lastRealTs||ts));
+  _lastRealTs=ts;
+  while(S.stepAcc>=S.stepMs){S.stepAcc-=S.stepMs;snakeStep();}
+  render();
+  updatePLYPanel();
+}
+var _lastRealTs=0;
+
+// ── Start ─────────────────────────────────────────────────────
+function startGame(){
+  var intro=document.getElementById('intro');if(intro)intro.classList.add('fade');
+  setTimeout(function(){var i=document.getElementById('intro');if(i)i.remove();},900);
+
+  resizeCanvas();
+  S=mkState();
+  var D2=DIFF[activeDiff],CT=CANCER[activeCancer];
+  S.stepMs=D2.baseMs*(1/CT.spd);S.lives=D2.lives;
+  PLY.reset();mkGrid();initSnake();
+  seedCancer(CT.seedN);
+  for(var i=0;i<D2.imm+CT.imm-2;i++) spawnImmune();
+  updateHUD();updateSideStats();updateSpeedBar();
+
+  // Build grammar list DOM on first start
+  setTimeout(updatePLYPanel,50);
+
+  S.running=true;_lastTs=performance.now();_lastRealTs=_lastTs;S.stepAcc=0;
+  _frameId=requestAnimationFrame(loop);
+  showAlert('PROTOCOL INITIATED — TARGET: '+CT.name);
+}
+window.addEventListener('resize',function(){if(S&&S.running){resizeCanvas();}});
+</script>
+</body>
+</html>
